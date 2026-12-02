@@ -14,7 +14,7 @@ export default function Home() {
 
   useEffect(() => {
     async function veriCek() {
-      const { data } = await supabase.from("product2").select("*");
+      const { data } = await supabase.from("products").select("*");
       if (data && data.length > 0) {
         // Slayt için rastgele 6 ürün seçiyoruz (noktalar çok kalabalık olmasın diye)
         const rastgele = [...data].sort(() => 0.5 - Math.random()).slice(0, 6);
