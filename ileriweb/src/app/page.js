@@ -11,7 +11,7 @@ export default function Home() {
   const [isPaused, setIsPaused] = useState(false);
   const [user, setUser] = useState(null);
   const supabase = createClient();
-
+ console.log("çaşıtı")
   useEffect(() => {
     async function veriCek() {
       const { data } = await supabase.from("products").select("*");
