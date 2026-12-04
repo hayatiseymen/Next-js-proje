@@ -13,8 +13,7 @@ import {
   FaXmark,
 } from "react-icons/fa6";
 import { useSearchParams } from "next/navigation";
-
-const fiyatHesapla = (id) => Math.floor(id * 3 + 80);
+import { sepeteEkleDB, favoriEkleDB, fiyatHesapla } from "@/lib/userData";
 
 const SURE_ARALIKLARI = [
   { id: "0-15", label: "0 - 15 dk", min: 0, max: 15 },
@@ -76,7 +75,6 @@ function UrunlerIcerik() {
     oturumKontrol();
   }, [supabase]);
 
-  // Veritabanındaki dinamik filtre seçenekleri
   const secenekler = useMemo(() => {
     const zorluklar = [...new Set(tumYemekler.map((y) => y.difficulty).filter(Boolean))];
     const mutfaklar = [...new Set(tumYemekler.map((y) => y.cuisine).filter(Boolean))].sort();
@@ -135,50 +133,32 @@ function UrunlerIcerik() {
       if (aramaKelimesi && !(yemek.isim || "").toLowerCase().includes(aramaKelimesi)) {
         return false;
       }
-
-      if (
-        aktifFiltreler.zorluk.length > 0 &&
-        !aktifFiltreler.zorluk.includes(yemek.difficulty)
-      ) {
+      if (aktifFiltreler.zorluk.length > 0 && !aktifFiltreler.zorluk.includes(yemek.difficulty)) {
         return false;
       }
-
-      if (
-        aktifFiltreler.mutfak.length > 0 &&
-        !aktifFiltreler.mutfak.includes(yemek.cuisine)
-      ) {
+      if (aktifFiltreler.mutfak.length > 0 && !aktifFiltreler.mutfak.includes(yemek.cuisine)) {
         return false;
       }
-
-      if (
-        aktifFiltreler.kisi.length > 0 &&
-        !aktifFiltreler.kisi.includes(yemek.servings)
-      ) {
+      if (aktifFiltreler.kisi.length > 0 && !aktifFiltreler.kisi.includes(yemek.servings)) {
         return false;
       }
-
       if (aktifFiltreler.ogun.length > 0) {
         const yemekOgunleri = Array.isArray(yemek.meal_type) ? yemek.meal_type : [];
         const eslesti = aktifFiltreler.ogun.some((o) => yemekOgunleri.includes(o));
         if (!eslesti) return false;
       }
-
       if (!aralikUygunMu(yemek.prep_time_minutes, aktifFiltreler.hazirlik, SURE_ARALIKLARI)) {
         return false;
       }
-
       if (!aralikUygunMu(yemek.cook_time_minutes, aktifFiltreler.pisirme, SURE_ARALIKLARI)) {
         return false;
       }
-
       if (!aralikUygunMu(yemek.calories_per_serving, aktifFiltreler.kalori, KALORI_ARALIKLARI)) {
         return false;
       }
-
       if (!aralikUygunMu(fiyatHesapla(yemek.id), aktifFiltreler.fiyat, FIYAT_ARALIKLARI)) {
         return false;
       }
-
       return true;
     });
 
@@ -221,30 +201,22 @@ function UrunlerIcerik() {
     return sirali;
   }, [tumYemekler, aramaKelimesi, aktifFiltreler, siralama]);
 
-  const sepeteEkle = (yemek, e) => {
+  const sepeteEkle = async (yemek, e) => {
     if (e) {
       e.preventDefault();
       e.stopPropagation();
     }
-    const mevcutSepet = JSON.parse(localStorage.getItem("gusto_sepet")) || [];
-    const yeniSepet = [...mevcutSepet, yemek];
-    localStorage.setItem("gusto_sepet", JSON.stringify(yeniSepet));
-    alert(`${yemek.isim} sepete eklendi!`);
+    const sonuc = await sepeteEkleDB(yemek);
+    alert(sonuc.message);
   };
 
-  const favoriEkle = (yemek, e) => {
+  const favoriEkle = async (yemek, e) => {
     if (e) {
       e.preventDefault();
       e.stopPropagation();
     }
-    const mevcutFav = JSON.parse(localStorage.getItem("gusto_favoriler")) || [];
-    if (!mevcutFav.some((item) => item.id === yemek.id)) {
-      const yeniFav = [...mevcutFav, yemek];
-      localStorage.setItem("gusto_favoriler", JSON.stringify(yeniFav));
-      alert(`${yemek.isim} favorilere eklendi!`);
-    } else {
-      alert("Bu ürün zaten favorilerinizde ekli!");
-    }
+    const sonuc = await favoriEkleDB(yemek);
+    alert(sonuc.message);
   };
 
   const renderStars = (rating) => {
@@ -266,7 +238,6 @@ function UrunlerIcerik() {
 
   return (
     <>
-      {/* ÜST BAŞLIK VE SIRALAMA */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 border-b border-gray-200 pb-4">
         <div>
           <h1 className="text-3xl font-bold text-gray-800">
@@ -279,7 +250,6 @@ function UrunlerIcerik() {
         </div>
 
         <div className="flex items-center gap-3">
-          {/* Mobil Filtre Aç/Kapat Butonu */}
           <button
             onClick={() => setMobilFiltreAcik((prev) => !prev)}
             className="lg:hidden flex items-center gap-2 bg-white border border-gray-200 text-gray-700 px-4 py-2 rounded-xl text-sm font-semibold shadow-xs hover:border-orange-400 transition"
@@ -293,7 +263,6 @@ function UrunlerIcerik() {
             )}
           </button>
 
-          {/* Sıralama Menüsü */}
           <select
             value={siralama}
             onChange={(e) => setSiralama(e.target.value)}
@@ -314,9 +283,7 @@ function UrunlerIcerik() {
         </div>
       </div>
 
-      {/* ANA İÇERİK: SOL FİLTRE PANELİ + SAĞ ÜRÜN IZGARASI */}
       <div className="flex flex-col lg:flex-row gap-8 items-start">
-        {/* SOL FİLTRE PANELİ */}
         <aside
           className={`${
             mobilFiltreAcik ? "block" : "hidden"
@@ -335,7 +302,6 @@ function UrunlerIcerik() {
           </div>
 
           <div className="space-y-5 max-h-[65vh] overflow-y-auto pr-1">
-            {/* Zorluk */}
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
                 Zorluk
@@ -354,7 +320,6 @@ function UrunlerIcerik() {
               </div>
             </div>
 
-            {/* Kişi Sayısı */}
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
                 Kişi Sayısı
@@ -373,7 +338,6 @@ function UrunlerIcerik() {
               </div>
             </div>
 
-            {/* Öğün */}
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
                 Öğün
@@ -392,12 +356,11 @@ function UrunlerIcerik() {
               </div>
             </div>
 
-            {/* Mutfak */}
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
                 Mutfak
               </h3>
-              <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto pr-1">
+              <div className="flex flex-wrap gap-2">
                 {secenekler.mutfaklar.map((m) => (
                   <button
                     key={m}
@@ -411,7 +374,6 @@ function UrunlerIcerik() {
               </div>
             </div>
 
-            {/* Hazırlık Süresi */}
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
                 Hazırlık Süresi
@@ -430,7 +392,6 @@ function UrunlerIcerik() {
               </div>
             </div>
 
-            {/* Pişirme Süresi */}
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
                 Pişirme Süresi
@@ -449,7 +410,6 @@ function UrunlerIcerik() {
               </div>
             </div>
 
-            {/* Kalori */}
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
                 Kalori
@@ -468,7 +428,6 @@ function UrunlerIcerik() {
               </div>
             </div>
 
-            {/* Fiyat */}
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
                 Fiyat
@@ -488,7 +447,6 @@ function UrunlerIcerik() {
             </div>
           </div>
 
-          {/* FİLTRE AKSİYON BUTONLARI */}
           <div className="grid grid-cols-2 gap-3 mt-5 pt-4 border-t border-gray-100">
             <button
               type="button"
@@ -511,7 +469,6 @@ function UrunlerIcerik() {
           </div>
         </aside>
 
-        {/* SAĞ ÜRÜN LİSTESİ */}
         <div className="flex-1 w-full">
           {yukleniyor ? (
             <div className="text-center py-16 font-medium text-gray-500">Yükleniyor...</div>
@@ -553,7 +510,7 @@ function UrunlerIcerik() {
                     {user && (
                       <button
                         onClick={(e) => favoriEkle(yemek, e)}
-                        className="absolute top-3 right-3 bg-white/90 p-2 rounded-full shadow hover:text-red-500 transition text-gray-400 z-10"
+                        className="absolute top-3 right-3 bg-white/90 p-2 rounded-full shadow hover:text-red-500 transition text-gray-400 z-10 cursor-pointer"
                         title="Favorilere Ekle"
                       >
                         <FaHeart size={14} />
@@ -574,7 +531,6 @@ function UrunlerIcerik() {
                         </span>
                       </div>
 
-                      {/* Kişi, Süre ve Kalori Özet Bilgisi */}
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
                         <span className="flex items-center gap-1">
                           <FaUsers className="text-orange-400" /> {yemek.servings} Kişilik
@@ -597,7 +553,7 @@ function UrunlerIcerik() {
                         {user && (
                           <button
                             onClick={(e) => sepeteEkle(yemek, e)}
-                            className="bg-orange-600 text-white p-2 rounded-lg hover:bg-orange-700 transition"
+                            className="bg-orange-600 text-white p-2 rounded-lg hover:bg-orange-700 transition cursor-pointer"
                             title="Sepete Ekle"
                           >
                             <FaCartPlus size={14} />

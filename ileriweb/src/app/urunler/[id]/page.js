@@ -14,6 +14,7 @@ import {
   FaTag,
   FaArrowLeft,
 } from "react-icons/fa6";
+import { sepeteEkleDB, favoriEkleDB, fiyatHesapla } from "@/lib/userData";
 
 export default function UrunDetay() {
   const params = useParams();
@@ -46,22 +47,14 @@ export default function UrunDetay() {
     oturumKontrol();
   }, [params, supabase]);
 
-  const sepeteEkle = () => {
-    const mevcutSepet = JSON.parse(localStorage.getItem("gusto_sepet")) || [];
-    const yeniSepet = [...mevcutSepet, yemek];
-    localStorage.setItem("gusto_sepet", JSON.stringify(yeniSepet));
-    alert(`${yemek.isim} sepete eklendi!`);
+  const sepeteEkle = async () => {
+    const sonuc = await sepeteEkleDB(yemek);
+    alert(sonuc.message);
   };
 
-  const favoriEkle = () => {
-    const mevcutFav = JSON.parse(localStorage.getItem("gusto_favoriler")) || [];
-    if (!mevcutFav.some((item) => item.id === yemek.id)) {
-      const yeniFav = [...mevcutFav, yemek];
-      localStorage.setItem("gusto_favoriler", JSON.stringify(yeniFav));
-      alert(`${yemek.isim} favorilere eklendi!`);
-    } else {
-      alert("Bu ürün zaten favorilerinizde ekli!");
-    }
+  const favoriEkle = async () => {
+    const sonuc = await favoriEkleDB(yemek);
+    alert(sonuc.message);
   };
 
   if (loading) {
@@ -115,7 +108,6 @@ export default function UrunDetay() {
               </div>
             </div>
 
-            {/* Temel Tarif Bilgileri */}
             <div className="grid grid-cols-2 gap-3 text-sm text-gray-600 mb-5 border-y border-gray-100 py-4">
               <div className="flex items-center gap-2">
                 <FaUsers className="text-orange-500" />
@@ -139,7 +131,6 @@ export default function UrunDetay() {
               </div>
             </div>
 
-            {/* Zorluk, Mutfak ve Öğün Rozetleri */}
             <div className="flex flex-wrap items-center gap-2 mb-4 text-xs font-semibold">
               <span className="bg-gray-100 text-gray-700 px-3 py-1.5 rounded-full">
                 {yemek.difficulty}
@@ -157,12 +148,14 @@ export default function UrunDetay() {
               ))}
             </div>
 
-            {/* Etiketler */}
             {etiketler.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 mb-6">
                 <FaTag className="text-gray-400 text-xs" />
                 {etiketler.map((tag, i) => (
-                  <span key={i} className="text-xs text-gray-500 bg-gray-50 border border-gray-200 px-2.5 py-0.5 rounded-md">
+                  <span
+                    key={i}
+                    className="text-xs text-gray-500 bg-gray-50 border border-gray-200 px-2.5 py-0.5 rounded-md"
+                  >
                     #{tag}
                   </span>
                 ))}
@@ -171,7 +164,7 @@ export default function UrunDetay() {
 
             <div className="flex items-center justify-between mt-auto pt-2">
               <div className="text-4xl font-black text-orange-600">
-                {Math.floor(yemek.id * 3 + 80)} ₺
+                {fiyatHesapla(yemek.id)} ₺
               </div>
               <div className="flex gap-3">
                 {user && (
