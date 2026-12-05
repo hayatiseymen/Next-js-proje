@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import toast from "react-hot-toast";
 import {
   FaClock,
   FaFire,
@@ -14,13 +15,19 @@ import {
   FaTag,
   FaArrowLeft,
 } from "react-icons/fa6";
-import { sepeteEkleDB, favoriEkleDB, fiyatHesapla } from "@/lib/userData";
+import {
+  sepeteEkleDB,
+  favoriToggleDB,
+  favoriIdleriniGetir,
+  fiyatHesapla,
+} from "@/lib/userData";
 
 export default function UrunDetay() {
   const params = useParams();
   const [yemek, setYemek] = useState(null);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
+  const [favorideMi, setFavorideMi] = useState(false);
   const supabase = useMemo(() => createClient(), []);
 
   useEffect(() => {
@@ -36,30 +43,66 @@ export default function UrunDetay() {
       setLoading(false);
     }
 
-    async function oturumKontrol() {
+    async function oturumVeFavoriKontrol() {
       const {
         data: { session },
       } = await supabase.auth.getSession();
-      setUser(session?.user || null);
+      const aktifKullanici = session?.user || null;
+      setUser(aktifKullanici);
+      if (aktifKullanici && params?.id) {
+        const idler = await favoriIdleriniGetir();
+        setFavorideMi(idler.includes(Number(params.id)));
+      } else {
+        setFavorideMi(false);
+      }
     }
 
     veriCek();
-    oturumKontrol();
+    oturumVeFavoriKontrol();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      const aktifKullanici = session?.user || null;
+      setUser(aktifKullanici);
+      if (aktifKullanici && params?.id) {
+        const idler = await favoriIdleriniGetir();
+        setFavorideMi(idler.includes(Number(params.id)));
+      } else {
+        setFavorideMi(false);
+      }
+    });
+
+    return () => subscription.unsubscribe();
   }, [params, supabase]);
 
   const sepeteEkle = async () => {
     const sonuc = await sepeteEkleDB(yemek);
-    alert(sonuc.message);
+    if (sonuc.ok) {
+      toast.success(sonuc.message);
+    } else {
+      toast.error(sonuc.message);
+    }
   };
 
-  const favoriEkle = async () => {
-    const sonuc = await favoriEkleDB(yemek);
-    alert(sonuc.message);
+  const favoriDegistir = async () => {
+    const sonuc = await favoriToggleDB(yemek);
+    if (!sonuc.ok) {
+      toast.error(sonuc.message);
+      return;
+    }
+    if (sonuc.action === "added") {
+      setFavorideMi(true);
+      toast.success(sonuc.message);
+    } else if (sonuc.action === "removed") {
+      setFavorideMi(false);
+      toast(sonuc.message, { icon: "💔" });
+    }
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-gray-500 font-medium">
+      <div className="min-h-[60vh] flex items-center justify-center text-gray-500 font-medium">
         Yemek hazırlanıyor...
       </div>
     );
@@ -67,7 +110,7 @@ export default function UrunDetay() {
 
   if (!yemek) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-gray-500 font-medium">
+      <div className="min-h-[60vh] flex items-center justify-center text-gray-500 font-medium">
         Yemek bulunamadı.
       </div>
     );
@@ -77,7 +120,7 @@ export default function UrunDetay() {
   const etiketler = Array.isArray(yemek.tags) ? yemek.tags : [];
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] py-8 font-sans">
+    <div className="bg-[#f8fafc] py-8 font-sans">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-6">
           <Link
@@ -170,9 +213,13 @@ export default function UrunDetay() {
                 {user && (
                   <>
                     <button
-                      onClick={favoriEkle}
-                      className="p-4 bg-white border border-gray-200 rounded-2xl hover:text-red-500 transition shadow-sm text-gray-400 cursor-pointer"
-                      title="Favorilere Ekle"
+                      onClick={favoriDegistir}
+                      className={`p-4 border rounded-2xl transition shadow-sm cursor-pointer ${
+                        favorideMi
+                          ? "bg-red-50 border-red-200 text-red-500"
+                          : "bg-white border-gray-200 text-gray-400 hover:text-red-500"
+                      }`}
+                      title={favorideMi ? "Favorilerden Çıkar" : "Favorilere Ekle"}
                     >
                       <FaHeart size={20} />
                     </button>

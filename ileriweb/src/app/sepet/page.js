@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import toast from "react-hot-toast";
 import {
   FaTrash,
   FaArrowLeft,
@@ -33,10 +34,14 @@ export default function SepetSayfasi() {
 
   const adetDegistir = async (sepetId, yeniAdet) => {
     const sonuc = await sepetAdetGuncelleDB(sepetId, yeniAdet);
-    if (!sonuc.ok) return;
+    if (!sonuc.ok) {
+      toast.error("Adet güncellenemedi.");
+      return;
+    }
 
     if (yeniAdet <= 0) {
       setSepet((prev) => prev.filter((item) => item.sepet_id !== sepetId));
+      toast("Ürün sepetten çıkarıldı.", { icon: "🗑️" });
     } else {
       setSepet((prev) =>
         prev.map((item) =>
@@ -46,10 +51,13 @@ export default function SepetSayfasi() {
     }
   };
 
-  const urunSil = async (sepetId) => {
-    const sonuc = await sepettenSilDB(sepetId);
+  const urunSil = async (yemek) => {
+    const sonuc = await sepettenSilDB(yemek.sepet_id);
     if (sonuc.ok) {
-      setSepet((prev) => prev.filter((item) => item.sepet_id !== sepetId));
+      setSepet((prev) => prev.filter((item) => item.sepet_id !== yemek.sepet_id));
+      toast(`${yemek.isim} sepetten çıkarıldı.`, { icon: "🗑️" });
+    } else {
+      toast.error("Ürün silinemedi.");
     }
   };
 
@@ -63,8 +71,9 @@ export default function SepetSayfasi() {
     if (sonuc.ok) {
       setSepet([]);
       setSiparisOnaylandi(true);
+      toast.success("Siparişiniz başarıyla oluşturuldu!");
     } else {
-      alert(sonuc.message || "Sipariş tamamlanırken bir hata oluştu.");
+      toast.error(sonuc.message || "Sipariş tamamlanırken bir hata oluştu.");
     }
   };
 
@@ -75,25 +84,31 @@ export default function SepetSayfasi() {
   const toplamAdet = sepet.reduce((toplam, item) => toplam + item.adet, 0);
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] py-8 font-sans">
+    <div className="bg-[#f8fafc] py-8 font-sans">
       <div className="max-w-4xl mx-auto px-4">
         <div className="flex items-center justify-between mb-8 border-b pb-4">
           <h1 className="text-3xl font-black text-gray-800 flex items-center gap-3">
             <FaBagShopping className="text-orange-600" /> Sepetim
           </h1>
-          <Link href="/urunler" className="text-sm font-bold text-orange-600 hover:underline flex items-center gap-2">
+          <Link
+            href="/urunler"
+            className="text-sm font-bold text-orange-600 hover:underline flex items-center gap-2"
+          >
             <FaArrowLeft /> Alışverişe Devam Et
           </Link>
         </div>
 
         {yukleniyor ? (
-          <div className="text-center py-12 text-gray-500 font-medium">Sepetiniz yükleniyor...</div>
+          <div className="text-center py-12 text-gray-500 font-medium">
+            Sepetiniz yükleniyor...
+          </div>
         ) : siparisOnaylandi ? (
           <div className="bg-white rounded-3xl p-16 text-center border border-gray-100 shadow-sm flex flex-col items-center">
             <FaCircleCheck className="text-green-500 text-7xl mb-6" />
             <h2 className="text-3xl font-black text-gray-800 mb-4">Siparişiniz Alındı!</h2>
             <p className="text-lg text-gray-500 font-medium mb-8 max-w-md">
-              Lezzet dolu siparişiniz hazırlanmak üzere mutfağa iletildi. Bizi tercih ettiğiniz için teşekkür ederiz.
+              Lezzet dolu siparişiniz hazırlanmak üzere mutfağa iletildi. Bizi tercih ettiğiniz
+              için teşekkür ederiz.
             </p>
             <div className="flex flex-wrap justify-center gap-3">
               <Link
@@ -112,8 +127,13 @@ export default function SepetSayfasi() {
           </div>
         ) : sepet.length === 0 ? (
           <div className="bg-white rounded-3xl p-12 text-center border border-gray-100 shadow-sm">
-            <p className="text-xl text-gray-500 font-medium mb-4">Sepetinizde henüz ürün bulunmuyor.</p>
-            <Link href="/urunler" className="inline-block bg-orange-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-orange-700 transition shadow-md">
+            <p className="text-xl text-gray-500 font-medium mb-4">
+              Sepetinizde henüz ürün bulunmuyor.
+            </p>
+            <Link
+              href="/urunler"
+              className="inline-block bg-orange-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-orange-700 transition shadow-md"
+            >
               Menüyü Keşfet
             </Link>
           </div>
@@ -121,8 +141,15 @@ export default function SepetSayfasi() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="md:col-span-2 space-y-4">
               {sepet.map((yemek) => (
-                <div key={yemek.sepet_id} className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between gap-4">
-                  <img src={yemek.image} alt={yemek.isim} className="w-20 h-20 object-cover rounded-xl shrink-0" />
+                <div
+                  key={yemek.sepet_id}
+                  className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between gap-4"
+                >
+                  <img
+                    src={yemek.image}
+                    alt={yemek.isim}
+                    className="w-20 h-20 object-cover rounded-xl shrink-0"
+                  />
                   <div className="flex-1 min-w-0">
                     <h3 className="font-bold text-gray-800 text-lg truncate">{yemek.isim}</h3>
                     <p className="text-gray-500 text-sm">{yemek.cuisine} Mutfağı</p>
@@ -138,7 +165,6 @@ export default function SepetSayfasi() {
                     </div>
                   </div>
 
-                  {/* Adet Artırma / Azaltma */}
                   <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl p-1">
                     <button
                       type="button"
@@ -163,7 +189,7 @@ export default function SepetSayfasi() {
 
                   <button
                     type="button"
-                    onClick={() => urunSil(yemek.sepet_id)}
+                    onClick={() => urunSil(yemek)}
                     className="text-gray-400 hover:text-red-500 p-2 transition cursor-pointer"
                     title="Ürünü Sil"
                   >
@@ -174,7 +200,9 @@ export default function SepetSayfasi() {
             </div>
 
             <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm h-fit">
-              <h2 className="text-xl font-bold text-gray-800 mb-4 border-b pb-3">Sipariş Özeti</h2>
+              <h2 className="text-xl font-bold text-gray-800 mb-4 border-b pb-3">
+                Sipariş Özeti
+              </h2>
               <div className="flex justify-between mb-2 text-gray-600 font-medium">
                 <span>Ürün Adedi</span>
                 <span>{toplamAdet} adet</span>

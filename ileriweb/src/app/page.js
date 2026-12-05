@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
+import toast from "react-hot-toast";
 import {
   FaClock,
   FaStar,
@@ -12,7 +13,12 @@ import {
   FaCartPlus,
   FaUsers,
 } from "react-icons/fa6";
-import { sepeteEkleDB, favoriEkleDB, fiyatHesapla } from "@/lib/userData";
+import {
+  sepeteEkleDB,
+  favoriToggleDB,
+  favoriIdleriniGetir,
+  fiyatHesapla,
+} from "@/lib/userData";
 
 export default function Home() {
   const [slaytYemekler, setSlaytYemekler] = useState([]);
@@ -20,6 +26,7 @@ export default function Home() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [user, setUser] = useState(null);
+  const [favoriIdler, setFavoriIdler] = useState([]);
   const supabase = useMemo(() => createClient(), []);
 
   useEffect(() => {
@@ -33,20 +40,34 @@ export default function Home() {
       }
     }
 
-    async function oturumKontrol() {
+    async function oturumVeFavoriKontrol() {
       const {
         data: { session },
       } = await supabase.auth.getSession();
-      setUser(session?.user || null);
+      const aktifKullanici = session?.user || null;
+      setUser(aktifKullanici);
+      if (aktifKullanici) {
+        const idler = await favoriIdleriniGetir();
+        setFavoriIdler(idler);
+      } else {
+        setFavoriIdler([]);
+      }
     }
 
     veriCek();
-    oturumKontrol();
+    oturumVeFavoriKontrol();
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user || null);
+    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      const aktifKullanici = session?.user || null;
+      setUser(aktifKullanici);
+      if (aktifKullanici) {
+        const idler = await favoriIdleriniGetir();
+        setFavoriIdler(idler);
+      } else {
+        setFavoriIdler([]);
+      }
     });
 
     return () => subscription.unsubscribe();
@@ -74,16 +95,30 @@ export default function Home() {
       e.stopPropagation();
     }
     const sonuc = await sepeteEkleDB(yemek);
-    alert(sonuc.message);
+    if (sonuc.ok) {
+      toast.success(sonuc.message);
+    } else {
+      toast.error(sonuc.message);
+    }
   };
 
-  const favoriEkle = async (yemek, e) => {
+  const favoriDegistir = async (yemek, e) => {
     if (e) {
       e.preventDefault();
       e.stopPropagation();
     }
-    const sonuc = await favoriEkleDB(yemek);
-    alert(sonuc.message);
+    const sonuc = await favoriToggleDB(yemek);
+    if (!sonuc.ok) {
+      toast.error(sonuc.message);
+      return;
+    }
+    if (sonuc.action === "added") {
+      setFavoriIdler((prev) => [...prev, yemek.id]);
+      toast.success(sonuc.message);
+    } else if (sonuc.action === "removed") {
+      setFavoriIdler((prev) => prev.filter((id) => id !== yemek.id));
+      toast(sonuc.message, { icon: "💔" });
+    }
   };
 
   if (slaytYemekler.length === 0) {
@@ -101,7 +136,7 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] py-6 font-sans">
+    <div className="bg-[#f8fafc] py-6 font-sans">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* KAYMALI SLAYT (CAROUSEL) ALANI */}
         <div
@@ -116,6 +151,7 @@ export default function Home() {
             {slaytYemekler.map((item) => {
               const toplamSure =
                 (item.prep_time_minutes || 0) + (item.cook_time_minutes || 0);
+              const favorideMi = favoriIdler.includes(item.id);
 
               return (
                 <div
@@ -174,9 +210,13 @@ export default function Home() {
                         {user && (
                           <>
                             <button
-                              onClick={(e) => favoriEkle(item, e)}
-                              className="p-3 bg-white border border-gray-200 rounded-xl hover:text-red-500 transition shadow-sm text-gray-400 cursor-pointer"
-                              title="Favorilere Ekle"
+                              onClick={(e) => favoriDegistir(item, e)}
+                              className={`p-3 border rounded-xl transition shadow-sm cursor-pointer ${
+                                favorideMi
+                                  ? "bg-red-50 border-red-200 text-red-500"
+                                  : "bg-white border-gray-200 text-gray-400 hover:text-red-500"
+                              }`}
+                              title={favorideMi ? "Favorilerden Çıkar" : "Favorilere Ekle"}
                             >
                               <FaHeart />
                             </button>
@@ -216,7 +256,6 @@ export default function Home() {
             <FaChevronRight />
           </button>
 
-          {/* Alt Gösterge Noktaları (Masaüstünde sol görselin ortasında) */}
           <div className="absolute bottom-4 left-1/2 -translate-x-1/2 md:left-[22.5%] flex items-center gap-2 z-10 bg-black/35 backdrop-blur-sm px-3 py-1.5 rounded-full">
             {slaytYemekler.map((_, idx) => (
               <button
@@ -236,87 +275,91 @@ export default function Home() {
             Öne Çıkan Lezzetler
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {vitrinYemekler.map((yemek) => (
-              <div
-                key={yemek.id}
-                className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition flex flex-col group"
-              >
-                <div className="h-44 relative overflow-hidden">
-                  <Link href={`/urunler/${yemek.id}`}>
-                    <img
-                      src={yemek.image}
-                      alt={yemek.isim}
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                    />
-                  </Link>
-                  {yemek.cuisine && (
-                    <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-xs text-gray-700 text-[11px] font-bold px-2.5 py-1 rounded-full shadow-xs">
-                      {yemek.cuisine}
-                    </span>
-                  )}
-                  {user && (
-                    <button
-                      onClick={(e) => favoriEkle(yemek, e)}
-                      className="absolute top-3 right-3 bg-white/90 p-2 rounded-full shadow hover:text-red-500 transition text-gray-400 z-10 cursor-pointer"
-                      title="Favorilere Ekle"
-                    >
-                      <FaHeart size={14} />
-                    </button>
-                  )}
-                </div>
-
-                <div className="p-4 flex flex-col flex-1 justify-between">
-                  <div>
-                    <h3 className="text-base font-bold text-gray-800 mb-1 line-clamp-1">
-                      {yemek.isim}
-                    </h3>
-                    <div className="flex items-center gap-1 text-[10px] mb-2.5">
-                      {renderStars(yemek.rating)}{" "}
-                      <span className="text-gray-400 ml-1">
-                        {yemek.rating} ({yemek.review_count})
+            {vitrinYemekler.map((yemek) => {
+              const favorideMi = favoriIdler.includes(yemek.id);
+              return (
+                <div
+                  key={yemek.id}
+                  className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition flex flex-col group"
+                >
+                  <div className="h-44 relative overflow-hidden">
+                    <Link href={`/urunler/${yemek.id}`}>
+                      <img
+                        src={yemek.image}
+                        alt={yemek.isim}
+                        className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                      />
+                    </Link>
+                    {yemek.cuisine && (
+                      <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-xs text-gray-700 text-[11px] font-bold px-2.5 py-1 rounded-full shadow-xs">
+                        {yemek.cuisine}
                       </span>
-                    </div>
-
-                    {/* Kişi, Süre ve Kalori Etiketleri */}
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-gray-500">
-                      <span className="flex items-center gap-1">
-                        <FaUsers className="text-orange-400" /> {yemek.servings} Kişilik
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <FaClock className="text-gray-400" />{" "}
-                        {(yemek.prep_time_minutes || 0) + (yemek.cook_time_minutes || 0)} dk
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <FaFire className="text-red-400" /> {yemek.calories_per_serving} cal
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-50">
-                    <span className="font-extrabold text-lg text-gray-800">
-                      {fiyatHesapla(yemek.id)} ₺
-                    </span>
-                    <div className="flex items-center gap-2">
-                      {user && (
-                        <button
-                          onClick={(e) => sepeteEkle(yemek, e)}
-                          className="bg-orange-600 text-white p-2 rounded-lg hover:bg-orange-700 transition cursor-pointer"
-                          title="Sepete Ekle"
-                        >
-                          <FaCartPlus size={14} />
-                        </button>
-                      )}
-                      <Link
-                        href={`/urunler/${yemek.id}`}
-                        className="text-orange-600 bg-orange-50 px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-orange-100 transition"
+                    )}
+                    {user && (
+                      <button
+                        onClick={(e) => favoriDegistir(yemek, e)}
+                        className={`absolute top-3 right-3 bg-white/90 p-2 rounded-full shadow transition z-10 cursor-pointer ${
+                          favorideMi ? "text-red-500" : "text-gray-400 hover:text-red-500"
+                        }`}
+                        title={favorideMi ? "Favorilerden Çıkar" : "Favorilere Ekle"}
                       >
-                        İncele
-                      </Link>
+                        <FaHeart size={14} />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="p-4 flex flex-col flex-1 justify-between">
+                    <div>
+                      <h3 className="text-base font-bold text-gray-800 mb-1 line-clamp-1">
+                        {yemek.isim}
+                      </h3>
+                      <div className="flex items-center gap-1 text-[10px] mb-2.5">
+                        {renderStars(yemek.rating)}{" "}
+                        <span className="text-gray-400 ml-1">
+                          {yemek.rating} ({yemek.review_count})
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-gray-500">
+                        <span className="flex items-center gap-1">
+                          <FaUsers className="text-orange-400" /> {yemek.servings} Kişilik
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <FaClock className="text-gray-400" />{" "}
+                          {(yemek.prep_time_minutes || 0) + (yemek.cook_time_minutes || 0)} dk
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <FaFire className="text-red-400" /> {yemek.calories_per_serving} cal
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-50">
+                      <span className="font-extrabold text-lg text-gray-800">
+                        {fiyatHesapla(yemek.id)} ₺
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {user && (
+                          <button
+                            onClick={(e) => sepeteEkle(yemek, e)}
+                            className="bg-orange-600 text-white p-2 rounded-lg hover:bg-orange-700 transition cursor-pointer"
+                            title="Sepete Ekle"
+                          >
+                            <FaCartPlus size={14} />
+                          </button>
+                        )}
+                        <Link
+                          href={`/urunler/${yemek.id}`}
+                          className="text-orange-600 bg-orange-50 px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-orange-100 transition"
+                        >
+                          İncele
+                        </Link>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

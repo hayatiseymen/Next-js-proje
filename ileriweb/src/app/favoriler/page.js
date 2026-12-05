@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import toast from "react-hot-toast";
 import {
   FaHeart,
   FaArrowLeft,
@@ -31,10 +32,13 @@ export default function FavorilerSayfasi() {
     yukle();
   }, []);
 
-  const favoriSil = async (productId) => {
-    const sonuc = await favoriSilDB(productId);
+  const favoriSil = async (yemek) => {
+    const sonuc = await favoriSilDB(yemek.id);
     if (sonuc.ok) {
-      setFavoriler((prev) => prev.filter((item) => item.id !== productId));
+      setFavoriler((prev) => prev.filter((item) => item.id !== yemek.id));
+      toast(`${yemek.isim} favorilerden kaldırıldı.`, { icon: "💔" });
+    } else {
+      toast.error("Favori kaldırılırken bir hata oluştu.");
     }
   };
 
@@ -44,7 +48,11 @@ export default function FavorilerSayfasi() {
       e.stopPropagation();
     }
     const sonuc = await sepeteEkleDB(yemek);
-    alert(sonuc.message);
+    if (sonuc.ok) {
+      toast.success(sonuc.message);
+    } else {
+      toast.error(sonuc.message);
+    }
   };
 
   const renderStars = (rating) => {
@@ -61,7 +69,7 @@ export default function FavorilerSayfasi() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] py-8 font-sans">
+    <div className="bg-[#f8fafc] py-8 font-sans">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between mb-8 border-b pb-4">
           <h1 className="text-3xl font-black text-gray-800 flex items-center gap-3">
@@ -110,7 +118,7 @@ export default function FavorilerSayfasi() {
                     </span>
                   )}
                   <button
-                    onClick={() => favoriSil(yemek.id)}
+                    onClick={() => favoriSil(yemek)}
                     className="absolute top-3 right-3 bg-white/90 p-2 rounded-full shadow text-red-500 hover:text-red-700 transition z-10 cursor-pointer"
                     title="Favorilerden Kaldır"
                   >

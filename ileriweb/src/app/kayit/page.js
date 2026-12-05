@@ -3,6 +3,7 @@ import { useState, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import toast from "react-hot-toast";
 
 export default function KayitOl() {
   const [adSoyad, setAdSoyad] = useState("");
@@ -32,18 +33,21 @@ export default function KayitOl() {
 
     if (error) {
       setHata(error.message);
+      toast.error(error.message);
     } else {
       await supabase.auth.signOut();
-      alert("Kayıt başarılı! Şimdi giriş yapabilirsiniz.");
+      toast.success("Kayıt başarılı! Şimdi giriş yapabilirsiniz.");
       router.push("/giris");
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center py-12 px-4">
+    <div className="bg-[#f8fafc] flex items-center justify-center py-16 px-4">
       <div className="max-w-md w-full bg-white rounded-3xl shadow-sm border border-gray-100 p-8">
         <h2 className="text-3xl font-black text-gray-800 mb-2 text-center">Hesap Oluştur</h2>
-        <p className="text-gray-500 text-center mb-8 text-sm">GustoFood dünyasına hemen katılın.</p>
+        <p className="text-gray-500 text-center mb-8 text-sm">
+          GustoFood dünyasına hemen katılın.
+        </p>
 
         {hata && (
           <div className="bg-red-50 text-red-500 p-3 rounded-xl mb-4 text-sm font-medium">

@@ -22,6 +22,22 @@ export const sepetGuncellendiBildir = () => {
 
 // ---------------- FAVORİLER ----------------
 
+export async function favoriIdleriniGetir() {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return [];
+
+  const { data, error } = await supabase
+    .from("favoriler")
+    .select("product_id")
+    .eq("user_id", user.id);
+
+  if (error || !data) return [];
+  return data.map((f) => f.product_id);
+}
+
 export async function favorileriGetir() {
   const supabase = createClient();
   const {
@@ -44,17 +60,15 @@ export async function favorileriGetir() {
     .in("id", urunIdleri);
 
   const urunMap = new Map((urunler || []).map((u) => [u.id, u]));
-  return favSatirlar
-    .map((f) => urunMap.get(f.product_id))
-    .filter(Boolean);
+  return favSatirlar.map((f) => urunMap.get(f.product_id)).filter(Boolean);
 }
 
-export async function favoriEkleDB(urun) {
+export async function favoriToggleDB(urun) {
   const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { ok: false, message: "Önce giriş yapmalısınız." };
+  if (!user) return { ok: false, action: null, message: "Önce giriş yapmalısınız." };
 
   const { data: mevcut } = await supabase
     .from("favoriler")
@@ -64,7 +78,14 @@ export async function favoriEkleDB(urun) {
     .maybeSingle();
 
   if (mevcut) {
-    return { ok: false, message: "Bu ürün zaten favorilerinizde ekli!" };
+    const { error } = await supabase
+      .from("favoriler")
+      .delete()
+      .eq("id", mevcut.id)
+      .eq("user_id", user.id);
+
+    if (error) return { ok: false, action: null, message: "Favori kaldırılamadı." };
+    return { ok: true, action: "removed", message: `${urun.isim} favorilerden çıkarıldı.` };
   }
 
   const kullanici = getKullaniciBilgi(user);
@@ -76,8 +97,12 @@ export async function favoriEkleDB(urun) {
     urun_adi: urun.isim,
   });
 
-  if (error) return { ok: false, message: "Favori eklenemedi: " + error.message };
-  return { ok: true, message: `${urun.isim} favorilere eklendi!` };
+  if (error) return { ok: false, action: null, message: "Favori eklenemedi: " + error.message };
+  return { ok: true, action: "added", message: `${urun.isim} favorilere eklendi!` };
+}
+
+export async function favoriEkleDB(urun) {
+  return favoriToggleDB(urun);
 }
 
 export async function favoriSilDB(productId) {
@@ -261,7 +286,6 @@ export async function siparisTamamlaDB(sepetUrunleri) {
 
   const toplamTutar = urunlerJson.reduce((acc, u) => acc + u.toplam_fiyat, 0);
 
-  // 1. Ana sipariş kaydını oluştur
   const { data: yeniSiparis, error: siparisHata } = await supabase
     .from("siparisler")
     .insert({
@@ -279,7 +303,6 @@ export async function siparisTamamlaDB(sepetUrunleri) {
     return { ok: false, message: "Sipariş oluşturulamadı: " + siparisHata?.message };
   }
 
-  // 2. Sipariş detay satırlarını ekle
   const detaySatirlari = urunlerJson.map((u) => ({
     siparis_id: yeniSiparis.id,
     user_id: kullanici.user_id,
@@ -300,7 +323,6 @@ export async function siparisTamamlaDB(sepetUrunleri) {
     return { ok: false, message: "Sipariş detayları kaydedilemedi: " + detayHata.message };
   }
 
-  // 3. Kullanıcının sepetini temizle
   await supabase.from("sepet").delete().eq("user_id", kullanici.user_id);
   sepetGuncellendiBildir();
 
