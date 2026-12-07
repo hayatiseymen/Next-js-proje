@@ -12,9 +12,13 @@ import {
   FaChevronRight,
   FaCartPlus,
   FaUsers,
+  FaMinus,
+  FaPlus,
 } from "react-icons/fa6";
 import {
   sepeteEkleDB,
+  sepetHaritasiGetir,
+  sepetAdetGuncelleDB,
   favoriToggleDB,
   favoriIdleriniGetir,
   fiyatHesapla,
@@ -27,6 +31,7 @@ export default function Home() {
   const [isPaused, setIsPaused] = useState(false);
   const [user, setUser] = useState(null);
   const [favoriIdler, setFavoriIdler] = useState([]);
+  const [sepetMap, setSepetMap] = useState({});
   const supabase = useMemo(() => createClient(), []);
 
   useEffect(() => {
@@ -40,37 +45,47 @@ export default function Home() {
       }
     }
 
-    async function oturumVeFavoriKontrol() {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      const aktifKullanici = session?.user || null;
+    async function kullaniciVerisiYukle(aktifKullanici) {
       setUser(aktifKullanici);
       if (aktifKullanici) {
-        const idler = await favoriIdleriniGetir();
+        const [idler, harita] = await Promise.all([
+          favoriIdleriniGetir(),
+          sepetHaritasiGetir(),
+        ]);
         setFavoriIdler(idler);
+        setSepetMap(harita);
       } else {
         setFavoriIdler([]);
+        setSepetMap({});
       }
     }
 
+    async function baslat() {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      await kullaniciVerisiYukle(session?.user || null);
+    }
+
     veriCek();
-    oturumVeFavoriKontrol();
+    baslat();
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      const aktifKullanici = session?.user || null;
-      setUser(aktifKullanici);
-      if (aktifKullanici) {
-        const idler = await favoriIdleriniGetir();
-        setFavoriIdler(idler);
-      } else {
-        setFavoriIdler([]);
-      }
+      await kullaniciVerisiYukle(session?.user || null);
     });
 
-    return () => subscription.unsubscribe();
+    const sepetDinle = async () => {
+      const harita = await sepetHaritasiGetir();
+      setSepetMap(harita);
+    };
+    window.addEventListener("gusto:cart-updated", sepetDinle);
+
+    return () => {
+      subscription.unsubscribe();
+      window.removeEventListener("gusto:cart-updated", sepetDinle);
+    };
   }, [supabase]);
 
   const sonrakiSlayt = () => {
@@ -96,9 +111,31 @@ export default function Home() {
     }
     const sonuc = await sepeteEkleDB(yemek);
     if (sonuc.ok) {
+      const harita = await sepetHaritasiGetir();
+      setSepetMap(harita);
       toast.success(sonuc.message);
     } else {
       toast.error(sonuc.message);
+    }
+  };
+
+  const adetDegistir = async (yemek, yeniAdet, e) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    const kayit = sepetMap[yemek.id];
+    if (!kayit) return;
+
+    const sonuc = await sepetAdetGuncelleDB(kayit.sepet_id, yeniAdet);
+    if (sonuc.ok) {
+      const harita = await sepetHaritasiGetir();
+      setSepetMap(harita);
+      if (yeniAdet <= 0) {
+        toast(`${yemek.isim} sepetten çıkarıldı.`, { icon: "🗑️" });
+      }
+    } else {
+      toast.error("Sepet güncellenemedi.");
     }
   };
 
@@ -122,7 +159,11 @@ export default function Home() {
   };
 
   if (slaytYemekler.length === 0) {
-    return <div className="p-8 text-center text-gray-500">Yükleniyor...</div>;
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <div className="w-10 h-10 border-4 border-[#D25E38]/20 border-t-[#D25E38] rounded-full animate-spin" />
+      </div>
+    );
   }
 
   const renderStars = (rating) => {
@@ -152,30 +193,36 @@ export default function Home() {
               const toplamSure =
                 (item.prep_time_minutes || 0) + (item.cook_time_minutes || 0);
               const favorideMi = favoriIdler.includes(item.id);
+              const sepetKaydi = sepetMap[item.id];
 
               return (
                 <div
                   key={item.id}
                   className="w-full flex-shrink-0 flex flex-col md:flex-row h-auto md:h-[400px]"
                 >
-                  <div className="md:w-[45%] h-64 md:h-full relative bg-gray-200">
+                  <Link
+                    href={`/urunler/${item.id}`}
+                    className="md:w-[45%] h-64 md:h-full relative bg-gray-200 block overflow-hidden"
+                  >
                     <img
                       src={item.image}
                       alt={item.isim}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover hover:scale-105 transition duration-500"
                     />
                     {item.cuisine && (
                       <span className="absolute top-4 left-4 bg-white/90 backdrop-blur-xs text-gray-700 text-xs font-bold px-3 py-1 rounded-full shadow-xs">
                         {item.cuisine}
                       </span>
                     )}
-                  </div>
+                  </Link>
 
                   <div className="md:w-[55%] p-8 flex flex-col justify-center">
                     <div className="flex justify-between items-start gap-3 mb-2">
-                      <h1 className="text-3xl font-extrabold text-gray-800 leading-tight">
-                        {item.isim}
-                      </h1>
+                      <Link href={`/urunler/${item.id}`} className="hover:text-[#D25E38] transition">
+                        <h1 className="text-3xl font-extrabold text-gray-800 hover:text-[#D25E38] leading-tight transition">
+                          {item.isim}
+                        </h1>
+                      </Link>
                       <div className="flex items-center gap-1 bg-yellow-50 px-3 py-1 rounded-full text-yellow-600 font-bold text-sm shrink-0">
                         <FaStar /> {item.rating}
                       </div>
@@ -189,25 +236,25 @@ export default function Home() {
 
                     <div className="grid grid-cols-2 gap-3 text-sm text-gray-600 mb-8 border-y border-gray-100 py-4">
                       <div className="flex items-center gap-2">
-                        <FaUsers className="text-orange-400" /> {item.servings} Kişilik
+                        <FaUsers className="text-[#D25E38]" /> {item.servings} Kişilik
                       </div>
                       <div className="flex items-center gap-2">
-                        <FaFire className="text-red-400" /> {item.calories_per_serving || "300"} cal
+                        <FaFire className="text-red-400" /> {item.calories_per_serving || "300"} kcal
                       </div>
                       <div className="flex items-center gap-2">
                         <FaClock className="text-gray-400" /> {item.prep_time_minutes || 0} dk Hazırlık
                       </div>
                       <div className="flex items-center gap-2">
-                        <FaClock className="text-orange-400" /> {item.cook_time_minutes || 0} dk Pişirme
+                        <FaClock className="text-[#D25E38]" /> {item.cook_time_minutes || 0} dk Pişirme
                       </div>
                     </div>
 
                     <div className="flex items-center justify-between mt-auto">
-                      <div className="text-3xl font-black text-gray-800">
+                      <div className="text-3xl font-black text-[#D25E38]">
                         {fiyatHesapla(item.id)} ₺
                       </div>
                       <div className="flex items-center gap-3">
-                        {user && (
+                        {user ? (
                           <>
                             <button
                               onClick={(e) => favoriDegistir(item, e)}
@@ -220,21 +267,44 @@ export default function Home() {
                             >
                               <FaHeart />
                             </button>
-                            <button
-                              onClick={(e) => sepeteEkle(item, e)}
-                              className="p-3 bg-orange-100 text-orange-600 rounded-xl hover:bg-orange-200 transition shadow-sm cursor-pointer"
-                              title="Sepete Ekle"
-                            >
-                              <FaCartPlus size={18} />
-                            </button>
+
+                            {sepetKaydi ? (
+                              <div className="flex items-center gap-1 bg-[#FDF1ED] border border-[#D25E38]/25 rounded-xl p-1">
+                                <button
+                                  type="button"
+                                  onClick={(e) => adetDegistir(item, sepetKaydi.adet - 1, e)}
+                                  className="w-9 h-9 flex items-center justify-center rounded-lg text-[#D25E38] hover:bg-[#D25E38] hover:text-white transition cursor-pointer"
+                                >
+                                  <FaMinus size={12} />
+                                </button>
+                                <span className="w-7 text-center text-sm font-bold text-[#D25E38]">
+                                  {sepetKaydi.adet}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => adetDegistir(item, sepetKaydi.adet + 1, e)}
+                                  className="w-9 h-9 flex items-center justify-center rounded-lg text-[#D25E38] hover:bg-[#D25E38] hover:text-white transition cursor-pointer"
+                                >
+                                  <FaPlus size={12} />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={(e) => sepeteEkle(item, e)}
+                                className="bg-[#D25E38] text-white px-5 py-3 rounded-xl font-bold text-sm hover:bg-[#b84e2c] transition shadow-md flex items-center gap-2 cursor-pointer"
+                              >
+                                <FaCartPlus size={16} /> Sepete Ekle
+                              </button>
+                            )}
                           </>
+                        ) : (
+                          <Link
+                            href={`/urunler/${item.id}`}
+                            className="bg-[#D25E38] text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-[#b84e2c] transition shadow-md flex items-center gap-2"
+                          >
+                            Tarifi İncele <FaChevronRight className="text-xs" />
+                          </Link>
                         )}
-                        <Link
-                          href={`/urunler/${item.id}`}
-                          className="bg-orange-500 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-orange-600 transition shadow-md flex items-center gap-2"
-                        >
-                          Tarifi İncele <FaChevronRight className="text-xs" />
-                        </Link>
                       </div>
                     </div>
                   </div>
@@ -245,13 +315,13 @@ export default function Home() {
 
           <button
             onClick={oncekiSlayt}
-            className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/90 p-3 rounded-full shadow-md hover:bg-white text-gray-700 hover:text-orange-600 transition opacity-0 group-hover:opacity-100 z-10 cursor-pointer"
+            className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/90 p-3 rounded-full shadow-md hover:bg-white text-gray-700 hover:text-[#D25E38] transition opacity-0 group-hover:opacity-100 z-10 cursor-pointer"
           >
             <FaChevronLeft />
           </button>
           <button
             onClick={sonrakiSlayt}
-            className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/90 p-3 rounded-full shadow-md hover:bg-white text-gray-700 hover:text-orange-600 transition opacity-0 group-hover:opacity-100 z-10 cursor-pointer"
+            className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/90 p-3 rounded-full shadow-md hover:bg-white text-gray-700 hover:text-[#D25E38] transition opacity-0 group-hover:opacity-100 z-10 cursor-pointer"
           >
             <FaChevronRight />
           </button>
@@ -262,7 +332,7 @@ export default function Home() {
                 key={idx}
                 onClick={() => setCurrentIndex(idx)}
                 className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
-                  currentIndex === idx ? "w-6 bg-orange-500" : "w-2 bg-white/75 hover:bg-white"
+                  currentIndex === idx ? "w-6 bg-[#D25E38]" : "w-2 bg-white/75 hover:bg-white"
                 }`}
               />
             ))}
@@ -277,6 +347,8 @@ export default function Home() {
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {vitrinYemekler.map((yemek) => {
               const favorideMi = favoriIdler.includes(yemek.id);
+              const sepetKaydi = sepetMap[yemek.id];
+
               return (
                 <div
                   key={yemek.id}
@@ -310,9 +382,11 @@ export default function Home() {
 
                   <div className="p-4 flex flex-col flex-1 justify-between">
                     <div>
-                      <h3 className="text-base font-bold text-gray-800 mb-1 line-clamp-1">
-                        {yemek.isim}
-                      </h3>
+                      <Link href={`/urunler/${yemek.id}`}>
+                        <h3 className="text-base font-bold text-gray-800 hover:text-[#D25E38] transition mb-1 line-clamp-1">
+                          {yemek.isim}
+                        </h3>
+                      </Link>
                       <div className="flex items-center gap-1 text-[10px] mb-2.5">
                         {renderStars(yemek.rating)}{" "}
                         <span className="text-gray-400 ml-1">
@@ -322,39 +396,60 @@ export default function Home() {
 
                       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-gray-500">
                         <span className="flex items-center gap-1">
-                          <FaUsers className="text-orange-400" /> {yemek.servings} Kişilik
+                          <FaUsers className="text-[#D25E38]" /> {yemek.servings} Kişilik
                         </span>
                         <span className="flex items-center gap-1">
                           <FaClock className="text-gray-400" />{" "}
                           {(yemek.prep_time_minutes || 0) + (yemek.cook_time_minutes || 0)} dk
                         </span>
                         <span className="flex items-center gap-1">
-                          <FaFire className="text-red-400" /> {yemek.calories_per_serving} cal
+                          <FaFire className="text-red-400" /> {yemek.calories_per_serving} kcal
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-50">
-                      <span className="font-extrabold text-lg text-gray-800">
+                    <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-50 gap-2">
+                      <span className="font-extrabold text-lg text-[#D25E38] shrink-0">
                         {fiyatHesapla(yemek.id)} ₺
                       </span>
-                      <div className="flex items-center gap-2">
-                        {user && (
+
+                      {user ? (
+                        sepetKaydi ? (
+                          <div className="flex items-center bg-[#FDF1ED] border border-[#D25E38]/25 rounded-lg p-0.5">
+                            <button
+                              type="button"
+                              onClick={(e) => adetDegistir(yemek, sepetKaydi.adet - 1, e)}
+                              className="w-7 h-7 flex items-center justify-center rounded-md text-[#D25E38] hover:bg-[#D25E38] hover:text-white transition cursor-pointer"
+                            >
+                              <FaMinus size={10} />
+                            </button>
+                            <span className="w-6 text-center text-xs font-bold text-[#D25E38]">
+                              {sepetKaydi.adet}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => adetDegistir(yemek, sepetKaydi.adet + 1, e)}
+                              className="w-7 h-7 flex items-center justify-center rounded-md text-[#D25E38] hover:bg-[#D25E38] hover:text-white transition cursor-pointer"
+                            >
+                              <FaPlus size={10} />
+                            </button>
+                          </div>
+                        ) : (
                           <button
                             onClick={(e) => sepeteEkle(yemek, e)}
-                            className="bg-orange-600 text-white p-2 rounded-lg hover:bg-orange-700 transition cursor-pointer"
-                            title="Sepete Ekle"
+                            className="bg-[#D25E38] text-white px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-[#b84e2c] transition flex items-center gap-1.5 cursor-pointer"
                           >
-                            <FaCartPlus size={14} />
+                            <FaCartPlus size={13} /> Sepete Ekle
                           </button>
-                        )}
+                        )
+                      ) : (
                         <Link
                           href={`/urunler/${yemek.id}`}
-                          className="text-orange-600 bg-orange-50 px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-orange-100 transition"
+                          className="text-[#D25E38] bg-[#FDF1ED] px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-[#D25E38]/15 transition"
                         >
                           İncele
                         </Link>
-                      </div>
+                      )}
                     </div>
                   </div>
                 </div>

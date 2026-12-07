@@ -123,6 +123,27 @@ export async function favoriSilDB(productId) {
 
 // ---------------- SEPET ----------------
 
+export async function sepetHaritasiGetir() {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return {};
+
+  const { data, error } = await supabase
+    .from("sepet")
+    .select("id, product_id, adet")
+    .eq("user_id", user.id);
+
+  if (error || !data) return {};
+
+  const harita = {};
+  data.forEach((satir) => {
+    harita[satir.product_id] = { sepet_id: satir.id, adet: satir.adet };
+  });
+  return harita;
+}
+
 export async function sepetiGetir() {
   const supabase = createClient();
   const {

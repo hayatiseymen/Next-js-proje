@@ -86,21 +86,26 @@ export default function SepetSayfasi() {
   return (
     <div className="bg-[#f8fafc] py-8 font-sans">
       <div className="max-w-4xl mx-auto px-4">
-        <div className="flex items-center justify-between mb-8 border-b pb-4">
-          <h1 className="text-3xl font-black text-gray-800 flex items-center gap-3">
-            <FaBagShopping className="text-orange-600" /> Sepetim
-          </h1>
+        <div className="flex items-end justify-between mb-8 border-b border-gray-200 pb-4">
+          <div>
+            <h1 className="text-3xl font-black text-gray-800 flex items-center gap-3">
+              <FaBagShopping className="text-[#D25E38]" /> Sepet
+            </h1>
+            <p className="text-sm text-gray-500 mt-1">
+              {sepet.length} çeşit ürün
+            </p>
+          </div>
           <Link
             href="/urunler"
-            className="text-sm font-bold text-orange-600 hover:underline flex items-center gap-2"
+            className="text-sm font-bold text-[#D25E38] hover:underline flex items-center gap-2"
           >
             <FaArrowLeft /> Alışverişe Devam Et
           </Link>
         </div>
 
         {yukleniyor ? (
-          <div className="text-center py-12 text-gray-500 font-medium">
-            Sepetiniz yükleniyor...
+          <div className="min-h-[40vh] flex items-center justify-center">
+            <div className="w-10 h-10 border-4 border-[#D25E38]/20 border-t-[#D25E38] rounded-full animate-spin" />
           </div>
         ) : siparisOnaylandi ? (
           <div className="bg-white rounded-3xl p-16 text-center border border-gray-100 shadow-sm flex flex-col items-center">
@@ -119,22 +124,29 @@ export default function SepetSayfasi() {
               </Link>
               <Link
                 href="/urunler"
-                className="inline-block bg-orange-600 text-white px-10 py-4 rounded-xl font-bold hover:bg-orange-700 transition shadow-md"
+                className="inline-block bg-[#D25E38] text-white px-10 py-4 rounded-xl font-bold hover:bg-[#b84e2c] transition shadow-md"
               >
-                Diğer Lezzetlere Göz At
+                Lezzetleri Keşfet
               </Link>
             </div>
           </div>
         ) : sepet.length === 0 ? (
-          <div className="bg-white rounded-3xl p-12 text-center border border-gray-100 shadow-sm">
-            <p className="text-xl text-gray-500 font-medium mb-4">
-              Sepetinizde henüz ürün bulunmuyor.
+          <div className="bg-white rounded-3xl p-12 text-center border border-gray-100 shadow-sm flex flex-col items-center">
+            <div className="w-16 h-16 bg-[#FDF1ED] text-[#D25E38] rounded-2xl flex items-center justify-center mb-4">
+              <FaBagShopping size={26} />
+            </div>
+            <h2 className="text-xl font-bold text-gray-800 mb-2">
+              Sepetiniz şu an boş
+            </h2>
+            <p className="text-sm text-gray-500 max-w-sm mb-6">
+              Dünya mutfaklarından taze ve lezzetli yemekleri keşfedip hemen sepetinize
+              ekleyebilirsiniz.
             </p>
             <Link
               href="/urunler"
-              className="inline-block bg-orange-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-orange-700 transition shadow-md"
+              className="inline-block bg-[#D25E38] text-white px-8 py-3 rounded-xl font-bold hover:bg-[#b84e2c] transition shadow-md"
             >
-              Menüyü Keşfet
+              Lezzetleri Keşfet
             </Link>
           </div>
         ) : (
@@ -154,7 +166,7 @@ export default function SepetSayfasi() {
                     <h3 className="font-bold text-gray-800 text-lg truncate">{yemek.isim}</h3>
                     <p className="text-gray-500 text-sm">{yemek.cuisine} Mutfağı</p>
                     <div className="flex items-center gap-2 mt-1">
-                      <span className="font-black text-orange-600 text-base">
+                      <span className="font-black text-[#D25E38] text-base">
                         {yemek.birim_fiyat * yemek.adet} ₺
                       </span>
                       {yemek.adet > 1 && (
@@ -165,22 +177,22 @@ export default function SepetSayfasi() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl p-1">
+                  <div className="flex items-center gap-2 bg-[#FDF1ED] border border-[#D25E38]/20 rounded-xl p-1">
                     <button
                       type="button"
                       onClick={() => adetDegistir(yemek.sepet_id, yemek.adet - 1)}
-                      className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-600 hover:bg-white hover:text-orange-600 transition cursor-pointer"
+                      className="w-8 h-8 flex items-center justify-center rounded-lg text-[#D25E38] hover:bg-[#D25E38] hover:text-white transition cursor-pointer"
                       title="Azalt"
                     >
                       <FaMinus size={12} />
                     </button>
-                    <span className="w-6 text-center font-bold text-sm text-gray-800">
+                    <span className="w-6 text-center font-bold text-sm text-[#D25E38]">
                       {yemek.adet}
                     </span>
                     <button
                       type="button"
                       onClick={() => adetDegistir(yemek.sepet_id, yemek.adet + 1)}
-                      className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-600 hover:bg-white hover:text-orange-600 transition cursor-pointer"
+                      className="w-8 h-8 flex items-center justify-center rounded-lg text-[#D25E38] hover:bg-[#D25E38] hover:text-white transition cursor-pointer"
                       title="Artır"
                     >
                       <FaPlus size={12} />
@@ -217,13 +229,13 @@ export default function SepetSayfasi() {
               </div>
               <div className="flex justify-between mb-6 text-lg font-black text-gray-800 border-t pt-4">
                 <span>Toplam</span>
-                <span className="text-orange-600">{toplamFiyat} ₺</span>
+                <span className="text-[#D25E38]">{toplamFiyat} ₺</span>
               </div>
               <button
                 type="button"
                 onClick={siparisiTamamla}
                 disabled={islemde}
-                className="w-full bg-orange-600 text-white py-3.5 rounded-xl font-bold hover:bg-orange-700 transition shadow-md disabled:opacity-60 cursor-pointer"
+                className="w-full bg-[#D25E38] text-white py-3.5 rounded-xl font-bold hover:bg-[#b84e2c] transition shadow-md disabled:opacity-60 cursor-pointer"
               >
                 {islemde ? "Sipariş Oluşturuluyor..." : "Siparişi Tamamla"}
               </button>

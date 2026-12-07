@@ -63,7 +63,7 @@ export default function KayitOl() {
               value={adSoyad}
               onChange={(e) => setAdSoyad(e.target.value)}
               required
-              className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-orange-500"
+              className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#D25E38]"
               placeholder="Adınız Soyadınız"
             />
           </div>
@@ -74,7 +74,7 @@ export default function KayitOl() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-orange-500"
+              className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#D25E38]"
               placeholder="ornek@email.com"
             />
           </div>
@@ -86,21 +86,21 @@ export default function KayitOl() {
               onChange={(e) => setSifre(e.target.value)}
               required
               minLength={6}
-              className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-orange-500"
+              className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#D25E38]"
               placeholder="••••••••"
             />
           </div>
           <button
             type="submit"
             disabled={yukleniyor}
-            className="w-full bg-orange-600 text-white py-3 rounded-xl font-bold hover:bg-orange-700 transition shadow-md disabled:opacity-60 cursor-pointer"
+            className="w-full bg-[#D25E38] text-white py-3 rounded-xl font-bold hover:bg-[#b84e2c] transition shadow-md disabled:opacity-60 cursor-pointer"
           >
             {yukleniyor ? "Kaydediliyor..." : "Kayıt Ol"}
           </button>
         </form>
         <p className="text-center text-sm text-gray-500 mt-6">
           Zaten hesabınız var mı?{" "}
-          <Link href="/giris" className="text-orange-600 font-bold hover:underline">
+          <Link href="/giris" className="text-[#D25E38] font-bold hover:underline">
             Giriş Yap
           </Link>
         </p>

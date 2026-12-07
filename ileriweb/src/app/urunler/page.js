@@ -12,10 +12,14 @@ import {
   FaClock,
   FaFire,
   FaXmark,
+  FaMinus,
+  FaPlus,
 } from "react-icons/fa6";
 import { useSearchParams } from "next/navigation";
 import {
   sepeteEkleDB,
+  sepetHaritasiGetir,
+  sepetAdetGuncelleDB,
   favoriToggleDB,
   favoriIdleriniGetir,
   fiyatHesapla,
@@ -28,9 +32,9 @@ const SURE_ARALIKLARI = [
 ];
 
 const KALORI_ARALIKLARI = [
-  { id: "0-250", label: "250 cal ve altı", min: 0, max: 250 },
-  { id: "251-400", label: "251 - 400 cal", min: 251, max: 400 },
-  { id: "401+", label: "401+ cal", min: 401, max: Infinity },
+  { id: "0-250", label: "250 kcal ve altı", min: 0, max: 250 },
+  { id: "251-400", label: "251 - 400 kcal", min: 251, max: 400 },
+  { id: "401+", label: "401+ kcal", min: 401, max: Infinity },
 ];
 
 const FIYAT_ARALIKLARI = [
@@ -55,6 +59,7 @@ function UrunlerIcerik() {
   const [yukleniyor, setYukleniyor] = useState(true);
   const [user, setUser] = useState(null);
   const [favoriIdler, setFavoriIdler] = useState([]);
+  const [sepetMap, setSepetMap] = useState({});
   const [seciliFiltreler, setSeciliFiltreler] = useState(BOS_FILTRELER);
   const [aktifFiltreler, setAktifFiltreler] = useState(BOS_FILTRELER);
   const [siralama, setSiralama] = useState("varsayilan");
@@ -71,48 +76,64 @@ function UrunlerIcerik() {
       setYukleniyor(false);
     }
 
-    async function oturumVeFavoriKontrol() {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      const aktifKullanici = session?.user || null;
+    async function kullaniciVerisiYukle(aktifKullanici) {
       setUser(aktifKullanici);
       if (aktifKullanici) {
-        const idler = await favoriIdleriniGetir();
+        const [idler, harita] = await Promise.all([
+          favoriIdleriniGetir(),
+          sepetHaritasiGetir(),
+        ]);
         setFavoriIdler(idler);
+        setSepetMap(harita);
       } else {
         setFavoriIdler([]);
+        setSepetMap({});
       }
     }
 
+    async function baslat() {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      await kullaniciVerisiYukle(session?.user || null);
+    }
+
     veriCek();
-    oturumVeFavoriKontrol();
+    baslat();
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      const aktifKullanici = session?.user || null;
-      setUser(aktifKullanici);
-      if (aktifKullanici) {
-        const idler = await favoriIdleriniGetir();
-        setFavoriIdler(idler);
-      } else {
-        setFavoriIdler([]);
-      }
+      await kullaniciVerisiYukle(session?.user || null);
     });
 
-    return () => subscription.unsubscribe();
+    const sepetDinle = async () => {
+      const harita = await sepetHaritasiGetir();
+      setSepetMap(harita);
+    };
+    window.addEventListener("gusto:cart-updated", sepetDinle);
+
+    return () => {
+      subscription.unsubscribe();
+      window.removeEventListener("gusto:cart-updated", sepetDinle);
+    };
   }, [supabase]);
 
   const secenekler = useMemo(() => {
-    const zorluklar = [...new Set(tumYemekler.map((y) => y.difficulty).filter(Boolean))];
-    const mutfaklar = [...new Set(tumYemekler.map((y) => y.cuisine).filter(Boolean))].sort();
-    const kisiler = [...new Set(tumYemekler.map((y) => y.servings).filter((v) => v != null))].sort(
-      (a, b) => a - b
-    );
+    const zorluklar = [
+      ...new Set(tumYemekler.map((y) => y.difficulty).filter(Boolean)),
+    ];
+    const mutfaklar = [
+      ...new Set(tumYemekler.map((y) => y.cuisine).filter(Boolean)),
+    ].sort();
+    const kisiler = [
+      ...new Set(tumYemekler.map((y) => y.servings).filter((v) => v != null)),
+    ].sort((a, b) => a - b);
     const ogunler = [
       ...new Set(
-        tumYemekler.flatMap((y) => (Array.isArray(y.meal_type) ? y.meal_type : []))
+        tumYemekler.flatMap((y) =>
+          Array.isArray(y.meal_type) ? y.meal_type : [],
+        ),
       ),
     ].sort();
 
@@ -142,7 +163,7 @@ function UrunlerIcerik() {
 
   const aktifFiltreSayisi = Object.values(aktifFiltreler).reduce(
     (toplam, liste) => toplam + liste.length,
-    0
+    0,
   );
 
   const uygulanmamisDegisiklikVar =
@@ -159,33 +180,73 @@ function UrunlerIcerik() {
 
   const gosterilenYemekler = useMemo(() => {
     const filtrelenmis = tumYemekler.filter((yemek) => {
-      if (aramaKelimesi && !(yemek.isim || "").toLowerCase().includes(aramaKelimesi)) {
+      if (
+        aramaKelimesi &&
+        !(yemek.isim || "").toLowerCase().includes(aramaKelimesi)
+      ) {
         return false;
       }
-      if (aktifFiltreler.zorluk.length > 0 && !aktifFiltreler.zorluk.includes(yemek.difficulty)) {
+      if (
+        aktifFiltreler.zorluk.length > 0 &&
+        !aktifFiltreler.zorluk.includes(yemek.difficulty)
+      ) {
         return false;
       }
-      if (aktifFiltreler.mutfak.length > 0 && !aktifFiltreler.mutfak.includes(yemek.cuisine)) {
+      if (
+        aktifFiltreler.mutfak.length > 0 &&
+        !aktifFiltreler.mutfak.includes(yemek.cuisine)
+      ) {
         return false;
       }
-      if (aktifFiltreler.kisi.length > 0 && !aktifFiltreler.kisi.includes(yemek.servings)) {
+      if (
+        aktifFiltreler.kisi.length > 0 &&
+        !aktifFiltreler.kisi.includes(yemek.servings)
+      ) {
         return false;
       }
       if (aktifFiltreler.ogun.length > 0) {
-        const yemekOgunleri = Array.isArray(yemek.meal_type) ? yemek.meal_type : [];
-        const eslesti = aktifFiltreler.ogun.some((o) => yemekOgunleri.includes(o));
+        const yemekOgunleri = Array.isArray(yemek.meal_type)
+          ? yemek.meal_type
+          : [];
+        const eslesti = aktifFiltreler.ogun.some((o) =>
+          yemekOgunleri.includes(o),
+        );
         if (!eslesti) return false;
       }
-      if (!aralikUygunMu(yemek.prep_time_minutes, aktifFiltreler.hazirlik, SURE_ARALIKLARI)) {
+      if (
+        !aralikUygunMu(
+          yemek.prep_time_minutes,
+          aktifFiltreler.hazirlik,
+          SURE_ARALIKLARI,
+        )
+      ) {
         return false;
       }
-      if (!aralikUygunMu(yemek.cook_time_minutes, aktifFiltreler.pisirme, SURE_ARALIKLARI)) {
+      if (
+        !aralikUygunMu(
+          yemek.cook_time_minutes,
+          aktifFiltreler.pisirme,
+          SURE_ARALIKLARI,
+        )
+      ) {
         return false;
       }
-      if (!aralikUygunMu(yemek.calories_per_serving, aktifFiltreler.kalori, KALORI_ARALIKLARI)) {
+      if (
+        !aralikUygunMu(
+          yemek.calories_per_serving,
+          aktifFiltreler.kalori,
+          KALORI_ARALIKLARI,
+        )
+      ) {
         return false;
       }
-      if (!aralikUygunMu(fiyatHesapla(yemek.id), aktifFiltreler.fiyat, FIYAT_ARALIKLARI)) {
+      if (
+        !aralikUygunMu(
+          fiyatHesapla(yemek.id),
+          aktifFiltreler.fiyat,
+          FIYAT_ARALIKLARI,
+        )
+      ) {
         return false;
       }
       return true;
@@ -212,16 +273,26 @@ function UrunlerIcerik() {
         sirali.sort((a, b) => fiyatHesapla(b.id) - fiyatHesapla(a.id));
         break;
       case "hazirlik-asc":
-        sirali.sort((a, b) => (a.prep_time_minutes || 0) - (b.prep_time_minutes || 0));
+        sirali.sort(
+          (a, b) => (a.prep_time_minutes || 0) - (b.prep_time_minutes || 0),
+        );
         break;
       case "pisirme-asc":
-        sirali.sort((a, b) => (a.cook_time_minutes || 0) - (b.cook_time_minutes || 0));
+        sirali.sort(
+          (a, b) => (a.cook_time_minutes || 0) - (b.cook_time_minutes || 0),
+        );
         break;
       case "kalori-asc":
-        sirali.sort((a, b) => (a.calories_per_serving || 0) - (b.calories_per_serving || 0));
+        sirali.sort(
+          (a, b) =>
+            (a.calories_per_serving || 0) - (b.calories_per_serving || 0),
+        );
         break;
       case "kalori-desc":
-        sirali.sort((a, b) => (b.calories_per_serving || 0) - (a.calories_per_serving || 0));
+        sirali.sort(
+          (a, b) =>
+            (b.calories_per_serving || 0) - (a.calories_per_serving || 0),
+        );
         break;
       default:
         break;
@@ -237,9 +308,31 @@ function UrunlerIcerik() {
     }
     const sonuc = await sepeteEkleDB(yemek);
     if (sonuc.ok) {
+      const harita = await sepetHaritasiGetir();
+      setSepetMap(harita);
       toast.success(sonuc.message);
     } else {
       toast.error(sonuc.message);
+    }
+  };
+
+  const adetDegistir = async (yemek, yeniAdet, e) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    const kayit = sepetMap[yemek.id];
+    if (!kayit) return;
+
+    const sonuc = await sepetAdetGuncelleDB(kayit.sepet_id, yeniAdet);
+    if (sonuc.ok) {
+      const harita = await sepetHaritasiGetir();
+      setSepetMap(harita);
+      if (yeniAdet <= 0) {
+        toast(`${yemek.isim} sepetten çıkarıldı.`, { icon: "🗑️" });
+      }
+    } else {
+      toast.error("Sepet güncellenemedi.");
     }
   };
 
@@ -266,7 +359,12 @@ function UrunlerIcerik() {
     const stars = [];
     for (let i = 0; i < 5; i++) {
       stars.push(
-        <FaStar key={i} className={i < Math.floor(rating) ? "text-yellow-400" : "text-gray-300"} />
+        <FaStar
+          key={i}
+          className={
+            i < Math.floor(rating) ? "text-yellow-400" : "text-gray-300"
+          }
+        />,
       );
     }
     return stars;
@@ -275,8 +373,8 @@ function UrunlerIcerik() {
   const chipClass = (secili) =>
     `px-3 py-1.5 rounded-lg text-xs font-medium transition border cursor-pointer ${
       secili
-        ? "bg-orange-600 text-white border-orange-600 shadow-xs"
-        : "bg-gray-50 text-gray-600 border-gray-200 hover:border-orange-300 hover:text-orange-600"
+        ? "bg-[#D25E38] text-white border-[#D25E38] shadow-xs"
+        : "bg-gray-50 text-gray-600 border-gray-200 hover:border-[#D25E38]/50 hover:text-[#D25E38]"
     }`;
 
   return (
@@ -284,10 +382,10 @@ function UrunlerIcerik() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 border-b border-gray-200 pb-4">
         <div>
           <h1 className="text-3xl font-bold text-gray-800">
-            {aramaKelimesi ? `"${aramaKelimesi}" Sonuçları` : "Tüm Menü"}
+            {aramaKelimesi ? `"${aramaKelimesi}" Sonuçları` : "Keşfet"}
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            {gosterilenYemekler.length} ürün gösteriliyor
+            {gosterilenYemekler.length} lezzet listeleniyor
             {aktifFiltreSayisi > 0 && ` (${aktifFiltreSayisi} filtre aktif)`}
           </p>
         </div>
@@ -295,12 +393,12 @@ function UrunlerIcerik() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => setMobilFiltreAcik((prev) => !prev)}
-            className="lg:hidden flex items-center gap-2 bg-white border border-gray-200 text-gray-700 px-4 py-2 rounded-xl text-sm font-semibold shadow-xs hover:border-orange-400 transition"
+            className="lg:hidden flex items-center gap-2 bg-white border border-gray-200 text-gray-700 px-4 py-2 rounded-xl text-sm font-semibold shadow-xs hover:border-[#D25E38] transition cursor-pointer"
           >
-            <FaFilter className="text-orange-600" />
+            <FaFilter className="text-[#D25E38]" />
             Filtrele
             {aktifFiltreSayisi > 0 && (
-              <span className="bg-orange-600 text-white text-[11px] px-1.5 py-0.5 rounded-full">
+              <span className="bg-[#D25E38] text-white text-[11px] px-1.5 py-0.5 rounded-full">
                 {aktifFiltreSayisi}
               </span>
             )}
@@ -309,7 +407,7 @@ function UrunlerIcerik() {
           <select
             value={siralama}
             onChange={(e) => setSiralama(e.target.value)}
-            className="bg-white border border-gray-200 text-gray-700 text-sm font-medium rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-500 shadow-xs cursor-pointer"
+            className="bg-white border border-gray-200 text-gray-700 text-sm font-medium rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#D25E38] shadow-xs cursor-pointer"
           >
             <option value="varsayilan">Sıralama: Varsayılan</option>
             <option value="isim-asc">İsim: A → Z</option>
@@ -334,11 +432,11 @@ function UrunlerIcerik() {
         >
           <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
             <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
-              <FaFilter className="text-orange-600 text-sm" /> Filtreler
+              <FaFilter className="text-[#D25E38] text-sm" /> Filtreler
             </h2>
             <button
               onClick={() => setMobilFiltreAcik(false)}
-              className="lg:hidden text-gray-400 hover:text-gray-600 p-1"
+              className="lg:hidden text-gray-400 hover:text-gray-600 p-1 cursor-pointer"
             >
               <FaXmark size={18} />
             </button>
@@ -427,7 +525,9 @@ function UrunlerIcerik() {
                     key={s.id}
                     type="button"
                     onClick={() => filtreDegistir("hazirlik", s.id)}
-                    className={chipClass(seciliFiltreler.hazirlik.includes(s.id))}
+                    className={chipClass(
+                      seciliFiltreler.hazirlik.includes(s.id),
+                    )}
                   >
                     {s.label}
                   </button>
@@ -445,7 +545,9 @@ function UrunlerIcerik() {
                     key={s.id}
                     type="button"
                     onClick={() => filtreDegistir("pisirme", s.id)}
-                    className={chipClass(seciliFiltreler.pisirme.includes(s.id))}
+                    className={chipClass(
+                      seciliFiltreler.pisirme.includes(s.id),
+                    )}
                   >
                     {s.label}
                   </button>
@@ -503,8 +605,8 @@ function UrunlerIcerik() {
               onClick={filtreleriUygula}
               className={`py-2.5 px-3 rounded-xl text-xs font-bold text-white transition shadow-sm cursor-pointer ${
                 uygulanmamisDegisiklikVar
-                  ? "bg-orange-600 hover:bg-orange-700 ring-2 ring-orange-300"
-                  : "bg-orange-500 hover:bg-orange-600"
+                  ? "bg-[#D25E38] hover:bg-[#b84e2c] ring-2 ring-[#D25E38]/35"
+                  : "bg-[#D25E38] hover:bg-[#b84e2c]"
               }`}
             >
               Filtrele
@@ -514,18 +616,21 @@ function UrunlerIcerik() {
 
         <div className="flex-1 w-full">
           {yukleniyor ? (
-            <div className="text-center py-16 font-medium text-gray-500">Yükleniyor...</div>
+            <div className="min-h-[40vh] flex items-center justify-center">
+              <div className="w-10 h-10 border-4 border-[#D25E38]/20 border-t-[#D25E38] rounded-full animate-spin" />
+            </div>
           ) : gosterilenYemekler.length === 0 ? (
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-12 text-center">
               <p className="text-lg font-bold text-gray-700 mb-2">
-                Seçtiğiniz filtrelere uygun yemek bulunamadı.
+                Seçtiğiniz filtrelere uygun lezzet bulunamadı.
               </p>
               <p className="text-sm text-gray-500 mb-6">
-                Farklı filtre seçenekleri deneyebilir veya filtreleri sıfırlayabilirsiniz.
+                Farklı filtre seçenekleri deneyebilir veya filtreleri
+                sıfırlayabilirsiniz.
               </p>
               <button
                 onClick={filtreleriTemizle}
-                className="bg-orange-600 text-white px-6 py-2.5 rounded-xl text-sm font-bold hover:bg-orange-700 transition shadow-sm"
+                className="bg-[#D25E38] text-white px-6 py-2.5 rounded-xl text-sm font-bold hover:bg-[#b84e2c] transition shadow-sm cursor-pointer"
               >
                 Filtreleri Temizle
               </button>
@@ -534,6 +639,8 @@ function UrunlerIcerik() {
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
               {gosterilenYemekler.map((yemek) => {
                 const favorideMi = favoriIdler.includes(yemek.id);
+                const sepetKaydi = sepetMap[yemek.id];
+
                 return (
                   <div
                     key={yemek.id}
@@ -556,9 +663,15 @@ function UrunlerIcerik() {
                         <button
                           onClick={(e) => favoriDegistir(yemek, e)}
                           className={`absolute top-3 right-3 bg-white/90 p-2 rounded-full shadow transition z-10 cursor-pointer ${
-                            favorideMi ? "text-red-500" : "text-gray-400 hover:text-red-500"
+                            favorideMi
+                              ? "text-red-500"
+                              : "text-gray-400 hover:text-red-500"
                           }`}
-                          title={favorideMi ? "Favorilerden Çıkar" : "Favorilere Ekle"}
+                          title={
+                            favorideMi
+                              ? "Favorilerden Çıkar"
+                              : "Favorilere Ekle"
+                          }
                         >
                           <FaHeart size={14} />
                         </button>
@@ -567,9 +680,11 @@ function UrunlerIcerik() {
 
                     <div className="p-5 flex flex-col flex-1 justify-between">
                       <div>
-                        <h3 className="text-lg font-bold text-gray-800 mb-1 leading-tight line-clamp-1">
-                          {yemek.isim}
-                        </h3>
+                        <Link href={`/urunler/${yemek.id}`}>
+                          <h3 className="text-lg font-bold text-gray-800 hover:text-[#D25E38] transition mb-1 leading-tight line-clamp-1">
+                            {yemek.isim}
+                          </h3>
+                        </Link>
 
                         <div className="flex items-center gap-1 text-[10px] mb-3">
                           {renderStars(yemek.rating)}{" "}
@@ -580,39 +695,68 @@ function UrunlerIcerik() {
 
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
                           <span className="flex items-center gap-1">
-                            <FaUsers className="text-orange-400" /> {yemek.servings} Kişilik
+                            <FaUsers className="text-[#D25E38]" />{" "}
+                            {yemek.servings} Kişilik
                           </span>
                           <span className="flex items-center gap-1">
                             <FaClock className="text-gray-400" />{" "}
-                            {(yemek.prep_time_minutes || 0) + (yemek.cook_time_minutes || 0)} dk
+                            {(yemek.prep_time_minutes || 0) +
+                              (yemek.cook_time_minutes || 0)}{" "}
+                            dk
                           </span>
                           <span className="flex items-center gap-1">
-                            <FaFire className="text-red-400" /> {yemek.calories_per_serving} cal
+                            <FaFire className="text-red-400" />{" "}
+                            {yemek.calories_per_serving} kcal
                           </span>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-50">
-                        <span className="font-extrabold text-lg text-gray-800">
+                      <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-50 gap-2">
+                        <span className="font-extrabold text-lg text-[#D25E38] shrink-0">
                           {fiyatHesapla(yemek.id)} ₺
                         </span>
-                        <div className="flex items-center gap-2">
-                          {user && (
+
+                        {user ? (
+                          sepetKaydi ? (
+                            <div className="flex items-center bg-[#FDF1ED] border border-[#D25E38]/25 rounded-lg p-0.5">
+                              <button
+                                type="button"
+                                onClick={(e) =>
+                                  adetDegistir(yemek, sepetKaydi.adet - 1, e)
+                                }
+                                className="w-7 h-7 flex items-center justify-center rounded-md text-[#D25E38] hover:bg-[#D25E38] hover:text-white transition cursor-pointer"
+                              >
+                                <FaMinus size={10} />
+                              </button>
+                              <span className="w-6 text-center text-xs font-bold text-[#D25E38]">
+                                {sepetKaydi.adet}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) =>
+                                  adetDegistir(yemek, sepetKaydi.adet + 1, e)
+                                }
+                                className="w-7 h-7 flex items-center justify-center rounded-md text-[#D25E38] hover:bg-[#D25E38] hover:text-white transition cursor-pointer"
+                              >
+                                <FaPlus size={10} />
+                              </button>
+                            </div>
+                          ) : (
                             <button
                               onClick={(e) => sepeteEkle(yemek, e)}
-                              className="bg-orange-600 text-white p-2 rounded-lg hover:bg-orange-700 transition cursor-pointer"
-                              title="Sepete Ekle"
+                              className="bg-[#D25E38] text-white px-3.5 py-2 rounded-lg text-xs font-bold hover:bg-[#b84e2c] transition flex items-center gap-1.5 cursor-pointer"
                             >
-                              <FaCartPlus size={14} />
+                              <FaCartPlus size={13} /> Sepete Ekle
                             </button>
-                          )}
+                          )
+                        ) : (
                           <Link
                             href={`/urunler/${yemek.id}`}
-                            className="text-orange-600 bg-orange-50 px-4 py-2 rounded-lg text-xs font-bold hover:bg-orange-100 transition"
+                            className="text-[#D25E38] bg-[#FDF1ED] px-3.5 py-2 rounded-lg text-xs font-bold hover:bg-[#D25E38]/15 transition"
                           >
                             İncele
                           </Link>
-                        </div>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -630,7 +774,13 @@ export default function UrunlerSayfasi() {
   return (
     <div className="bg-[#f8fafc] py-8 font-sans">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <Suspense fallback={<div className="text-center py-10">Yükleniyor...</div>}>
+        <Suspense
+          fallback={
+            <div className="min-h-[40vh] flex items-center justify-center">
+              <div className="w-10 h-10 border-4 border-[#D25E38]/20 border-t-[#D25E38] rounded-full animate-spin" />
+            </div>
+          }
+        >
           <UrunlerIcerik />
         </Suspense>
       </div>
