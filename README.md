@@ -13,11 +13,11 @@
 
 ## Kullanılan Teknolojiler
 
-- **Framework:** Next.js (App Router) & React
-- **Dil:** JavaScript
-- **Stil:** Tailwind CSS
-- **Veritabanı & Kimlik Doğrulama:** Supabase
-- **İkonlar:** React Icons
+- **Next.js** (App Router) & **React**
+- **JavaScript**
+- **Tailwind CSS**
+- **React Icons** (`react-icons`)
+- **Supabase** (Authentication & PostgreSQL)
 
 ## Kurulum ve Çalıştırma
 
