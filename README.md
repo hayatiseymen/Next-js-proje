@@ -2,6 +2,8 @@
 
 **GustoFood**, Next.js, Tailwind CSS ve Supabase kullanılarak geliştirilmiş full-stack bir yemek sipariş ve tarif keşif web uygulamasıdır. Aynı Supabase veritabanını paylaşan [GustoFood Mobil Uygulaması (Expo)](https://github.com/hayatiseymen/expo-go-proje) ile görsel ve işlevsel olarak senkronize çalışır.
 
+**Canlı Demo:** [gustofood-next-js.vercel.app](https://gustofood-next-js.vercel.app)
+
 ## Özellikler
 
 - **Ana Sayfa:** Öne çıkan yemek slaytı, popüler lezzetler vitrini ve üst menüden hızlı arama.
